@@ -21,12 +21,19 @@
 - [x] `server`: onboarding, catalogue, hub sync, Daraja callbacks, M-Pesa matching, owner daily summary.
 - [x] End-to-end test of all four apps (`server` `EndToEndTest`).
 - [ ] **Android till** (Kotlin + Compose + Room): basket, barcode, receipt printing (58/80 mm), payment screens using `/mpesa/check` and `/mpesa/stk`, shift open/close, deni. Needs the Android SDK installed on this machine.
-- [ ] **Owner web dashboard** (Next.js) on `/api/owner/v1`: daily summary, catalogue editor, deni list.
+- [x] **Owner web dashboard** (`dashboard/`, Next.js 15): today page, receipts, deni, product editor. `./gradlew :server:devStack` gives it demo data.
+- [ ] Dashboard next steps:
+  - stock levels page (all products, not just low);
+  - a week/month view with a sales trend;
+  - shift detail;
+  - letting owners change credit limits;
+  - CSV export for the accountant.
 - [ ] **Hub packaging**: install the hub and the VSCU JAR on a mini PC as services, with auto-start, backups of the SQLite file, and remote updates.
 
 ## Hardening before pilot shops
 - [ ] `TODO(pairing)`: per-till credentials instead of one shared till token per hub.
-- [ ] `TODO(auth)`: owner sign-in by phone OTP instead of owner keys; real operator sign-in instead of the admin token.
+- [ ] `TODO(auth)`: owner sign-in by phone OTP instead of owner keys (the dashboard login takes the key for now); real operator sign-in instead of the admin token.
+- [ ] Move the dashboard to Next.js 16. It needs Node 20+, and it clears the remaining `npm audit` finding (postcss, which comes in through Next 15).
 - [ ] `TODO(secrets)`: encrypt per-branch STK passkeys at rest.
 - [ ] Restrict `/hooks` to Safaricom's callback IP ranges.
 - [ ] Poison events: an event the server can't project is retried forever. Add a dead-letter table and alerting.

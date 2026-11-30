@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest
 import ke.hesabu.server.NAIROBI
 import ke.hesabu.server.catalogue.CatalogueService
 import ke.hesabu.server.catalogue.ProductInput
+import ke.hesabu.server.reports.BranchLists
 import ke.hesabu.server.reports.SummaryService
 import org.springframework.format.annotation.DateTimeFormat
 import org.springframework.http.HttpStatus
@@ -27,6 +28,7 @@ class OwnerController(
     private val directory: Directory,
     private val catalogue: CatalogueService,
     private val summaries: SummaryService,
+    private val lists: BranchLists,
 ) {
     @GetMapping("/branches")
     fun branches(req: HttpServletRequest) = directory.branchesOf(req.businessId()).map {
@@ -50,8 +52,22 @@ class OwnerController(
         @PathVariable branchId: UUID,
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) date: LocalDate?,
     ): Any {
-        val branch = directory.branch(branchId)?.takeIf { it.businessId == req.businessId() }
-            ?: throw ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "No such branch")
+        val branch = ownBranch(req, branchId)
         return summaries.daily(branch.id, branch.businessId, date ?: LocalDate.now(NAIROBI))
     }
+
+    @GetMapping("/branches/{branchId}/customers")
+    fun deni(req: HttpServletRequest, @PathVariable branchId: UUID) = lists.deni(ownBranch(req, branchId).id)
+
+    @GetMapping("/branches/{branchId}/sales")
+    fun sales(
+        req: HttpServletRequest,
+        @PathVariable branchId: UUID,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) date: LocalDate?,
+    ) = lists.sales(ownBranch(req, branchId).id, date ?: LocalDate.now(NAIROBI))
+
+    /** A branch of the signed-in owner's business; anything else is reported as not found. */
+    private fun ownBranch(req: HttpServletRequest, branchId: UUID): Branch =
+        directory.branch(branchId)?.takeIf { it.businessId == req.businessId() }
+            ?: throw ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "No such branch")
 }

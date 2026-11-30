@@ -22,8 +22,10 @@ data class DailySummary(
     val deniOutstandingCents: Long,
     val lowStock: List<LowStock>,
     val shifts: List<ShiftLine>,
-    /** When the hub last sent anything: how stale this page may be. */
+    /** When the hub last sent a sale, stock change or shift. */
     val lastHubEventAt: String?,
+    /** When the hub last called the cloud at all. Stale means the hub is off or offline. */
+    val hubLastSeenAt: String?,
 )
 
 /** The owner's one-page view of a branch's day. */
@@ -92,6 +94,9 @@ class SummaryService(private val jdbc: JdbcClient) {
         val last = jdbc.sql("SELECT MAX(received_at) FROM hub_event WHERE branch_id = :b").param("b", branchId)
             .query { rs, _ -> rs.getObject(1, java.time.OffsetDateTime::class.java)?.toString() }.single()
 
-        return DailySummary(branchId, date, sales, byMethod, MpesaTotals(mpesa.first, mpesa.second, mpesa.third, unclaimed), deni, low, shifts, last)
+        val seen = jdbc.sql("SELECT hub_last_seen_at FROM branch WHERE id = :b").param("b", branchId)
+            .query { rs, _ -> rs.getObject(1, java.time.OffsetDateTime::class.java)?.toString() }.single()
+
+        return DailySummary(branchId, date, sales, byMethod, MpesaTotals(mpesa.first, mpesa.second, mpesa.third, unclaimed), deni, low, shifts, last, seen)
     }
 }

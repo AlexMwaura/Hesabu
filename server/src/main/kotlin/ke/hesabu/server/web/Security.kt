@@ -49,6 +49,13 @@ class Directory(private val jdbc: JdbcClient) {
     fun branchByHubKey(key: String): Branch? = jdbc.sql("SELECT * FROM branch WHERE hub_key_hash = :h").param("h", Keys.hash(key))
         .query(::branch).optional().orElse(null)
 
+    /** Records that a branch's hub called in. Written at most every 30 seconds per branch. */
+    fun touchHub(branchId: UUID) {
+        jdbc.sql(
+            "UPDATE branch SET hub_last_seen_at = now() WHERE id = :id AND (hub_last_seen_at IS NULL OR hub_last_seen_at < now() - interval '30 seconds')",
+        ).param("id", branchId).update()
+    }
+
     fun branch(id: UUID): Branch? = jdbc.sql("SELECT * FROM branch WHERE id = :id").param("id", id).query(::branch).optional().orElse(null)
 
     fun branchesOf(businessId: UUID): List<Branch> =
@@ -97,7 +104,10 @@ class Security(private val directory: Directory, private val props: ServerProper
 
     override fun addInterceptors(registry: InterceptorRegistry) {
         registry.addInterceptor(guard { req ->
-            directory.branchByHubKey(bearer(req) ?: return@guard false)?.also { req.setAttribute(BRANCH_ATTR, it) } != null
+            directory.branchByHubKey(bearer(req) ?: return@guard false)?.also {
+                req.setAttribute(BRANCH_ATTR, it)
+                directory.touchHub(it.id)
+            } != null
         }).addPathPatterns("/api/hub/**")
         registry.addInterceptor(guard { req ->
             directory.businessByOwnerKey(bearer(req) ?: return@guard false)?.also { req.setAttribute(BUSINESS_ATTR, it) } != null

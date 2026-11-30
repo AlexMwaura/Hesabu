@@ -228,6 +228,34 @@ class EndToEndTest {
         assertThat(s["mpesa"]["unclaimedCents"].asLong()).isEqualTo(30_000)
         assertThat(s["lowStock"].map { it["productCode"].asText() }).containsExactly("OIL")
         assertThat(s["lastHubEventAt"].isNull).isFalse()
+        assertThat(s["hubLastSeenAt"].isNull).isFalse()
         assertThat(hub("GET", "/status")["unsyncedEvents"].asLong()).isZero()
+    }
+
+    @Test @Order(8)
+    fun `the owner sees the day's receipts with M-Pesa status, the deni book, and no other business's branch`() {
+        val customer = hub("POST", "/customers", mapOf("name" to "Mama Njeri", "creditLimitCents" to 100_000))
+        hub(
+            "POST", "/sales",
+            mapOf(
+                "clientRef" to UUID.randomUUID().toString(), "customerId" to customer["id"].asText(),
+                "lines" to listOf(mapOf("productCode" to "UNGA", "qty" to 2)),
+                "tenders" to listOf(mapOf("method" to "CREDIT", "amountCents" to 42_000)),
+            ),
+        )
+        hub("POST", "/sync")
+
+        val sales = owner("GET", "/branches/$branchId/sales")
+        assertThat(sales).hasSize(4)
+        assertThat(sales[0]["payments"][0]["method"].asText()).isEqualTo("CREDIT")
+        assertThat(sales.flatMap { s -> s["payments"].mapNotNull { it["mpesaStatus"]?.asText() } }).containsOnly("VERIFIED")
+
+        val deni = owner("GET", "/branches/$branchId/customers")
+        assertThat(deni.map { it["name"].asText() to it["balanceCents"].asLong() }).containsExactly("Mama Njeri" to 42_000L)
+        assertThat(summary()["deniOutstandingCents"].asLong()).isEqualTo(42_000)
+
+        val other = call("POST", "$serverUrl/api/admin/v1/businesses", mapOf("name" to "Another shop"), admin = true)
+        val denied = call("GET", "$serverUrl/api/owner/v1/branches/$branchId/sales", null, bearer = other["ownerKey"].asText())
+        assertThat(denied["code"].asText()).isEqualTo("NOT_FOUND")
     }
 }

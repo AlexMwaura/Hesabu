@@ -24,3 +24,12 @@ dependencies {
     testImplementation("io.zonky.test.postgres:embedded-postgres-binaries-darwin-arm64v8")
     testImplementation("io.zonky.test.postgres:embedded-postgres-binaries-linux-amd64")
 }
+
+// Runs everything locally with demo data: ./gradlew :server:devStack
+tasks.register<JavaExec>("devStack") {
+    group = "application"
+    description = "Runs server, hub, fake VSCU and fake Daraja on embedded Postgres, with one demo trading day."
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("ke.hesabu.server.DevStackKt")
+    workingDir = projectDir
+}

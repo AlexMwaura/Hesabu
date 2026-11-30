@@ -2,7 +2,7 @@
 
 A point-of-sale system for Kenyan shops, built around two things existing tills do badly: **eTIMS receipts that keep printing through an internet outage**, and **M-Pesa payments that are verified, not just typed in**.
 
-This repository holds the Phase 1 back end. The Android till and the owner web dashboard are not built yet (see [TODO.md](TODO.md)).
+This repository holds the Phase 1 back end and the owner web dashboard. The Android till is not built yet (see [TODO.md](TODO.md)).
 
 ## How it fits together
 
@@ -30,17 +30,35 @@ Rules from KRA's specs that the code enforces:
 | `core` | Plain Kotlin rules shared by everything (and later the Android till). Covers: VAT worked out of shelf prices, payments, the eTIMS invoice and credit-note builder, the receipt SCU block, M-Pesa claim rules, KRA stock codes, deni and shift maths, and the hub–cloud messages. |
 | `hub` | Spring Boot on SQLite. Till API covering catalogue, stock receipts and adjustments, sales and credit notes, shifts, deni, M-Pesa checks and STK, and a status endpoint. Syncs to the cloud through a transactional outbox. |
 | `server` | Spring Boot on Postgres. Admin onboarding, owner catalogue and daily summary, hub sync API, Daraja client and callbacks, and M-Pesa matching. |
+| `dashboard` | Next.js 15 owner dashboard. Shows the day (sales, M-Pesa confirmed vs waiting, money with no sale, payments by method, low stock, shift variances, hub connection), receipts, the deni book, and a product editor. Calls the server's owner API from the server side only. |
 | `fake-vscu` | Stands in for KRA's VSCU JAR on the same port (8088) and paths. Models the 24-hour offline limit. |
 | `fake-daraja` | Stands in for Safaricom's Daraja (port 8089): OAuth, STK Push with a callback, C2B register and simulate. |
 | `spikes` | The Phase 0 spikes (Maven), kept for reference. |
+
+## Try it in two commands
+
+```bash
+./gradlew :server:devStack
+```
+
+That starts embedded Postgres, the server (8080), a hub (8070), the fake VSCU (8088) and the fake Daraja (8089). It then plays a demo trading day through the hub and prints an owner key. Everything is in memory, so each run starts fresh with a new key. In another terminal:
+
+```bash
+cd dashboard && npm install && npm run dev
+```
+
+Open http://localhost:3000 and paste the owner key.
 
 ## Tests
 
 ```bash
 ./gradlew test
 ```
+```bash
+cd dashboard && npm test && npm run typecheck
+```
 
-22 tests, all passing as of 27 Nov 2026. No Docker needed: the server tests start an embedded Postgres.
+23 back-end tests and 6 dashboard tests, all passing as of 30 Nov 2026. No Docker needed: the server tests start an embedded Postgres.
 
 - `core`: tax, invoice and credit-note building, receipt block, payment rules, M-Pesa matching, stock, deni and shift maths.
 - `hub` (against the fake VSCU):
@@ -57,9 +75,10 @@ Rules from KRA's specs that the code enforces:
   - STK paid and STK cancelled;
   - a confirmation arriving after the sale;
   - a retried callback counted once;
-  - the owner's daily summary, including low stock and money no sale claimed.
+  - the owner's daily summary, including low stock and money no sale claimed;
+  - the day's receipts and the deni book, and that one owner can't see another business's branch.
 
-## Running it locally
+## Running the pieces separately
 
 Each command runs in its own terminal.
 
